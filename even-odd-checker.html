@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Parity Check</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  :root{
+    --ink:#12181B;
+    --paper:#F1EEE6;
+    --even:#2F6F5E;
+    --odd:#B4502A;
+    --line:#12181B;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;
+    min-height:100vh;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Space Grotesk',sans-serif;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .card{
+    width:min(440px,92vw);
+    border:2px solid var(--line);
+    background:#fff;
+    padding:36px 32px 28px;
+    position:relative;
+  }
+  .card::before{
+    content:"";
+    position:absolute;
+    top:8px; left:8px; right:-8px; bottom:-8px;
+    border:2px solid var(--line);
+    z-index:-1;
+  }
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:#6b6459;
+    margin:0 0 6px;
+  }
+  h1{
+    margin:0 0 22px;
+    font-size:26px;
+    font-weight:700;
+    letter-spacing:-0.01em;
+  }
+  form{
+    display:flex;
+    gap:0;
+    border:2px solid var(--line);
+  }
+  input{
+    flex:1;
+    border:none;
+    outline:none;
+    padding:14px 16px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:18px;
+    background:transparent;
+    color:var(--ink);
+    min-width:0;
+  }
+  input::placeholder{ color:#a39b8c; }
+  button{
+    border:none;
+    border-left:2px solid var(--line);
+    background:var(--ink);
+    color:var(--paper);
+    padding:0 22px;
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:500;
+    font-size:14px;
+    letter-spacing:.03em;
+    cursor:pointer;
+    transition:background .15s ease;
+  }
+  button:hover{ background:#333; }
+
+  .result{
+    margin-top:24px;
+    min-height:96px;
+  }
+  .strip{
+    display:flex;
+    align-items:center;
+    gap:16px;
+    padding:16px 18px;
+    border:2px solid var(--line);
+    opacity:0;
+    transform:translateY(6px);
+    animation:rise .28s ease forwards;
+  }
+  @keyframes rise{
+    to{ opacity:1; transform:translateY(0); }
+  }
+  .strip.even{ background:color-mix(in srgb, var(--even) 10%, white); border-color:var(--even); }
+  .strip.odd{ background:color-mix(in srgb, var(--odd) 10%, white); border-color:var(--odd); }
+  .strip.err{ background:#fbeaea; border-color:#8f2d2d; }
+
+  .glyph{
+    font-family:'JetBrains Mono',monospace;
+    font-size:28px;
+    font-weight:600;
+    width:34px;
+    text-align:center;
+    flex-shrink:0;
+  }
+  .even .glyph{ color:var(--even); }
+  .odd .glyph{ color:var(--odd); }
+  .err .glyph{ color:#8f2d2d; }
+
+  .msg{ line-height:1.35; }
+  .verdict{
+    font-size:17px;
+    font-weight:700;
+    margin:0 0 2px;
+  }
+  .even .verdict{ color:var(--even); }
+  .odd .verdict{ color:var(--odd); }
+  .err .verdict{ color:#8f2d2d; }
+  .detail{
+    font-family:'JetBrains Mono',monospace;
+    font-size:13px;
+    color:#555;
+    margin:0;
+  }
+
+  .divider{
+    margin:22px 0 14px;
+    border:none;
+    border-top:1px dashed #c9c2b4;
+  }
+  .footprint{
+    display:flex;
+    gap:6px;
+    flex-wrap:wrap;
+  }
+  .footprint span{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    padding:4px 8px;
+    border:1px solid #c9c2b4;
+    color:#6b6459;
+    cursor:pointer;
+    background:transparent;
+  }
+  .footprint span:hover{
+    border-color:var(--ink);
+    color:var(--ink);
+  }
+</style>
+</head>
+<body>
+
+  <div class="card">
+    <p class="eyebrow">Parity Check</p>
+    <h1>Even, or odd?</h1>
+
+    <form id="form" autocomplete="off">
+      <input id="num" type="text" inputmode="numeric" placeholder="Type a whole number…" autofocus>
+      <button type="submit">Check</button>
+    </form>
+
+    <div class="result" id="result"></div>
+
+    <hr class="divider">
+    <div class="footprint">
+      <span data-v="0">0</span>
+      <span data-v="7">7</span>
+      <span data-v="42">42</span>
+      <span data-v="-13">-13</span>
+      <span data-v="1000003">1000003</span>
+    </div>
+  </div>
+
+<script>
+  const form = document.getElementById('form');
+  const input = document.getElementById('num');
+  const result = document.getElementById('result');
+
+  function render(value){
+    const raw = value.trim();
+
+    if(raw === '' || !/^-?\d+$/.test(raw)){
+      result.innerHTML = `
+        <div class="strip err">
+          <div class="glyph">!</div>
+          <div class="msg">
+            <p class="verdict">Not a whole number</p>
+            <p class="detail">Enter an integer, e.g. -4, 0, or 17.</p>
+          </div>
+        </div>`;
+      return;
+    }
+
+    const n = BigInt(raw);
+    const isEven = (n % 2n === 0n);
+    const label = isEven ? 'even' : 'odd';
+    const glyph = isEven ? '⊞' : '⊟';
+    const remainder = isEven ? '0' : (n < 0n ? '-1' : '1');
+
+    result.innerHTML = `
+      <div class="strip ${label}">
+        <div class="glyph">${glyph}</div>
+        <div class="msg">
+          <p class="verdict">${n.toString()} is ${label}</p>
+          <p class="detail">${n.toString()} mod 2 = ${remainder}</p>
+        </div>
+      </div>`;
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    render(input.value);
+  });
+
+  document.querySelectorAll('.footprint span').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      input.value = el.dataset.v;
+      render(input.value);
+      input.focus();
+    });
+  });
+</script>
+
+</body>
+</html>
